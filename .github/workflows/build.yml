@@ -1,0 +1,20 @@
+name: Build KernelSU module
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Pack module
+        run: |
+          chmod +x pack.sh
+          ./pack.sh || true
+          mkdir -p out
+          zip -r out/IosPhysics-KSU-v0.1.zip module -x "*.git*"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: IosPhysics-KSU
+          path: out/IosPhysics-KSU-v0.1.zip
