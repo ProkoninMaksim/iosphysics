@@ -1,0 +1,6 @@
+id=iosphysics
+name=iOS Physics (POCO Launcher)
+version=v0.1
+versionCode=1
+author=iosphysics-dev
+description=Устанавливает LSPosed-модуль dev.iosphysics (spring-физика, blur, liquid glass) для com.mi.android.globallauncher + защита от бутлупа и откат. Требует LSPosed.

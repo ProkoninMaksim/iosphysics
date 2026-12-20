@@ -1,0 +1,5 @@
+#!/sbin/sh
+# Заглушка для совместимости формата. KernelSU ставит модуль сам (customize.sh) и этот файл игнорирует.
+OUTFD=$2
+echo -e "ui_print Установите этот ZIP через менеджер KernelSU (Модули -> Установить из хранилища).\nui_print -" > /proc/self/fd/$OUTFD
+exit 1

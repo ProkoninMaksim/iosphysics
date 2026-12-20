@@ -1,0 +1,8 @@
+# Намеренно БЕЗ активных свойств.
+# Я не могу проверить на POCO F7 / HyperOS 4, что какое-либо свойство композитора или блюра
+# реально что-то меняет, поэтому не добавляю ничего «на удачу». ro.* не трогаем вообще.
+#
+# Кандидаты (не проверены; включаются опционально из service.sh через
+# `touch /data/adb/iosphysics/enable_blur_props` и только если свойство уже есть в прошивке):
+#   persist.sys.background_blur_supported
+#   persist.sys.background_blur_status_default
