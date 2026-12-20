@@ -1,8 +1,5 @@
 package dev.iosphysics
 
-import android.animation.Animator
-import android.animation.AnimatorListenerAdapter
-import android.animation.ValueAnimator
 import android.graphics.Color
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffColorFilter
@@ -89,37 +86,21 @@ class GlassLens(private val panel: View, private val backdrops: List<View>) {
     private val a = IntArray(2)
     private val b = IntArray(2)
     private var progress = 0f
-    private var anim: ValueAnimator? = null
     private val density = panel.resources.displayMetrics.density
+    // скорость и положение сохраняются при смене цели: открыл -> сразу закрыл = плавный разворот, без скачка
+    private val driver = SpringDriver(onValue = { progress = it; apply() })
 
-    fun open() = run(1f, Ios.FOLDER_OPEN, null)
-    fun close() = run(0f, Ios.FOLDER_CLOSE) { clear() }
+    fun open() = driver.animateTo(1f, if (Motion.hyper) Ios.FOLDER_OPEN else Ios.OPEN)
+    fun close() = driver.animateTo(0f, Ios.FOLDER_CLOSE)
 
     fun clear() {
-        anim?.cancel()
+        driver.snap(0f)
         progress = 0f
         backdrops.forEach { it.setRenderEffect(null) }
     }
 
-    private fun run(to: Float, spec: SpringSpec, end: (() -> Unit)?) {
-        anim?.cancel()
-        val from = progress
-        val si = SpringInterpolator(spec)
-        anim = ValueAnimator.ofFloat(0f, 1f).apply {
-            duration = si.durationMs
-            interpolator = si
-            addUpdateListener {
-                progress = from + (to - from) * (it.animatedValue as Float)
-                apply()
-            }
-            addListener(object : AnimatorListenerAdapter() {
-                override fun onAnimationEnd(animation: Animator) { end?.invoke() }
-            })
-            start()
-        }
-    }
-
     private fun apply() {
+        if (progress < 0.002f && driver.value < 0.002f) { backdrops.forEach { it.setRenderEffect(null) }; return }
         val pr = progress.coerceIn(0f, 1.15f)
         val unit = pr.coerceIn(0f, 1f)
         panel.getLocationOnScreen(a)
@@ -146,7 +127,8 @@ class GlassLens(private val panel: View, private val backdrops: List<View>) {
             val dim = RenderEffect.createColorFilterEffect(
                 PorterDuffColorFilter(Color.argb((255 * Config.GLASS_DIM * unit).toInt(), 0, 0, 0), PorterDuff.Mode.SRC_OVER)
             )
-            v.setRenderEffect(RenderEffect.createChainEffect(dim, lens))
+            try { v.setRenderEffect(RenderEffect.createChainEffect(dim, lens)) }
+            catch (t: Throwable) { Motion.fail("glass", t); v.setRenderEffect(null) }
         }
     }
 }

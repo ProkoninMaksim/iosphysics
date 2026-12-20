@@ -31,6 +31,11 @@ object Ios {
     val FOLDER_CLOSE = SpringSpec(0.36f, 0.90f)
     val RECENTS = SpringSpec(0.50f, 0.86f)
 
+    // Единый прогресс 0..1 (scale / blur / скругления). Чуть быстрее оконной пружины, чтобы эффекты «догоняли» окно.
+    val PROGRESS_IOS = SpringSpec(0.22f, 0.86f)     // почти без перелёта
+    val PROGRESS_HYPER = SpringSpec(0.28f, 0.60f)   // заметный перелёт ~9 % + 1 затухающее колебание
+    fun progressSpec(hyper: Boolean) = if (hyper) PROGRESS_HYPER else PROGRESS_IOS
+
     /** CSS-подобные cubic-bezier (x1, y1, x2, y2) для мест, где пружину поставить нельзя. */
     val BEZIER_OPEN = floatArrayOf(0.22f, 1.00f, 0.36f, 1.00f)   // ≈ критически демпфированная пружина
     val BEZIER_CLOSE = floatArrayOf(0.32f, 0.72f, 0.00f, 1.00f)

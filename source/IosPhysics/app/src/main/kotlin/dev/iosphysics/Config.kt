@@ -10,9 +10,32 @@ object Config {
 
     // ---------- Отладка (включите на время подбора имён, потом выключите) ----------
     /** Логировать каждый PathInterpolator: параметры + кто создал. Смотреть в LSPosed -> Logs. */
-    const val LOG_CURVES = true
+    const val LOG_CURVES = false
     /** Логировать имена layout'ов, содержащих "folder" / "recents" (для поиска нужных view). */
     const val LOG_LAYOUTS = true
+
+    /** Раз в 5 с писать счётчик setMatrix (доказывает, что Flutter-переходы идут через наш хук). */
+    const val LOG_LEASH = true
+
+    // ---------- Единый прогресс перехода (Transaction-хуки; основной рычаг для Flutter-лаунчера) ----------
+    const val ENABLE_TRANSACTION_HOOKS = true
+    /** true = «Hyper Spring» (заметный перелёт blur/скруглений ~9 %), false = спокойный iOS. Рантайм: setprop sys.iosphysics.hyper 0/1 */
+    const val HYPER_DEFAULT = true
+    /** Масштаб лиша, при котором прогресс = 1 (карточка недавних ≈ 0.30–0.45, иконка ≈ 0.15–0.25). Подберите по логу. */
+    const val SCALE_MIN = 0.30f
+    const val TAIL_TICK = true
+    const val OVERRIDE_CORNER = true
+    /** Экранный радиус окна: на весь экран -> в карточке (dp). CORNER_FULL_DP подгоните под скругление дисплея. */
+    const val CORNER_FULL_DP = 44f
+    const val CORNER_CARD_DP = 30f
+    const val CORNER_MAX_LOCAL_PX = 400f
+    /** true: blur растёт, когда окно уменьшается (как недавние). false: наоборот. */
+    const val BLUR_AT_SMALL = true
+
+    // ---------- SpringForce: в SystemUI (шторка/flingSpring) тоже, но мягко ----------
+    const val SPRINGFORCE_IN_SYSTEMUI = true
+    /** 0 = родные значения, 1 = полный ремап. */
+    const val SPRING_BLEND = 0.6f
 
     // ---------- Замена кривых на пружину ----------
     const val ENABLE_CURVE_REPLACE = true
@@ -33,17 +56,21 @@ object Config {
     const val Z_MIN = 0.78f
     const val Z_MAX = 0.96f
 
-    fun remapStiffness(k: Float): Float {
+    fun remapStiffness(k: Float, blend: Float = 1f): Float {
         val t = ((ln(k.coerceIn(50f, 10000f)) - ln(50f)) / (ln(10000f) - ln(50f)))
-        return K_MIN + t * (K_MAX - K_MIN)
+        val full = K_MIN + t * (K_MAX - K_MIN)
+        return k + (full - k) * blend
     }
 
-    fun remapDamping(z: Float): Float = Z_MIN + z.coerceIn(0f, 1f) * (Z_MAX - Z_MIN)
+    fun remapDamping(z: Float, blend: Float = 1f): Float {
+        val full = Z_MIN + z.coerceIn(0f, 1f) * (Z_MAX - Z_MIN)
+        return z + (full - z) * blend
+    }
 
     // ---------- Блюр ----------
     const val ENABLE_BLUR_REMAP = true
     const val BLUR_GAIN = 1.25f
-    const val BLUR_MAX_PX = 150
+    const val BLUR_MAX_PX = 120
 
     fun remapBlur(r: Int): Int =
         if (r <= 0) 0 else (r * BLUR_GAIN).roundToInt().coerceAtMost(BLUR_MAX_PX)
