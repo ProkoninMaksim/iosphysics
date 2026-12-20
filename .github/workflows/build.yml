@@ -34,6 +34,7 @@ jobs:
           echo "Found APK: $APK_PATH"
           test -n "$APK_PATH"
           cp "$APK_PATH" module/payload/IosPhysics.apk
+          sha256sum module/payload/IosPhysics.apk | awk '{print $1}' > module/payload/IosPhysics.apk.sha256
 
       - name: Pack module
         run: |
