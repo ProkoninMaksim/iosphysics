@@ -60,6 +60,8 @@ object Motion {
 
     /** Сглаженный прогресс с перелётом (для blur/скруглений). */
     val progress: Float get() = synchronized(this) { spring.x.toFloat() }.coerceIn(-0.02f, 1.12f)
+    /** Скорость прогресса, ед./с (+ = к карточке/иконке, т.е. закрытие). */
+    val rate: Float get() = synchronized(this) { spring.v.toFloat() }
     /** Он же, зажатый в 0..1. */
     val unit: Float get() = progress.coerceIn(0f, 1f)
 
@@ -82,6 +84,7 @@ object Motion {
             // в одном кадре приходит несколько лишов (окно, лаунчер, обои): доминирует тот, что «дальше» ушёл
             if (lastNs != 0L && sinceMs < SAME_FRAME_MS && r < raw) return
             val dt = (now - lastNs) / 1e9
+            if (Config.DIRECTIONAL_PROGRESS && !hyper) pickDirectional(r)
             if (lastNs == 0L || dt > SNAP_GAP_S) {
                 spring.snap(r.toDouble())
             } else {
@@ -91,6 +94,17 @@ object Motion {
             lastNs = now
             raw = r
             lastSampleMs = SystemClock.uptimeMillis()
+        }
+    }
+
+    /** r растёт -> закрытие (к иконке), падает -> открытие. Порог 0.002 гасит шум; у иконки (r>0.6) включаем «посадку» 0.72. Вызывать под lock. */
+    private fun pickDirectional(r: Float) {
+        val d = r - raw
+        if (kotlin.math.abs(d) < 0.002f) return
+        spring.spec = when {
+            d < 0f -> Ios.PROGRESS_IOS26_OPEN
+            r > 0.6f -> Ios.PROGRESS_IOS26_LAND
+            else -> Ios.PROGRESS_IOS26_CLOSE
         }
     }
 

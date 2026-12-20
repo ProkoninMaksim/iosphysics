@@ -67,6 +67,35 @@ object Config {
         return z + (full - z) * blend
     }
 
+    // ---------- Перенос из эталона HyperSpring (com.icehome.up), см. PATCH_NOTES.md ----------
+    /** Прогресс-пружина зависит от направления (открытие/закрытие) по значениям iOS26-режима эталона. Только при hyper=false. */
+    const val DIRECTIONAL_PROGRESS = true
+    /** Множитель скорости всех пружин SpringParams (эталон: icehome_anim_speed, 1.0 = родная). */
+    const val ANIM_SPEED = 1.0f
+
+    // ---------- Эффект «падения»: низ уходит первым, верх догоняет с наклоном (только закрытие/сворачивание) ----------
+    // Матрица SurfaceControl аффинная (2D): настоящей задержки по краям и 3D-перспективы нет. Эффект =
+    // (1) якорь масштаба у верхнего края (низ едет дальше) + опережение по скорости, (2) сдвиг-наклон (shear) по X.
+    // Позиция лиша компенсируется, чтобы якорь оставался на месте. Рантайм-выключатель: setprop sys.iosphysics.drop 0
+    const val ENABLE_DROP = true
+    /** Общая сила 0..1.5 (0 = выкл.). Умножает и опережение, и наклон. */
+    const val DROP_STRENGTH = 1.0f
+    /** Опережение низа, секунд «по скорости прогресса» (0.03..0.10). */
+    const val DROP_LEAD_S = 0.05f
+    /** Наклон: сдвиг низа по X как доля высоты окна (0.03..0.08). Знак — DROP_TILT_DIR. */
+    const val DROP_TILT = 0.05f
+    const val DROP_TILT_DIR = 1f
+    /** Якорь в долях экрана: X (0.5 = центр) и Y (0 = верхний край, 0.12 = чуть ниже верха). */
+    const val DROP_PIVOT_X = 0.5f
+    const val DROP_PIVOT_Y = 0.12f
+    /** Порог скорости прогресса (ед./с): ниже — эффекта нет (медленный драг пальцем, открытие). */
+    const val DROP_RATE_MIN = 0.8f
+    /** Жёсткие пределы безопасности: коэффициент высоты и модуль shear. */
+    const val DROP_FY_MIN = 0.5f
+    const val DROP_TILT_MAX = 0.12f
+    /** Лог: раз в 2 с «scale / fy / tilt / pos» во время эффекта. */
+    const val LOG_DROP = true
+
     // ---------- Блюр ----------
     const val ENABLE_BLUR_REMAP = true
     const val BLUR_GAIN = 1.25f
