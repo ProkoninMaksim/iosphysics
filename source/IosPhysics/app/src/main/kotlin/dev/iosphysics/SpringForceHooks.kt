@@ -17,8 +17,8 @@ object SpringForceHooks {
     private const val STR_STIFFNESS = "Spring stiffness constant must be positive."
     private const val STR_DAMPING = "Damping ratio must be non-negative"
 
-    fun install(lp: XC_LoadPackage.LoadPackageParam) {
-        System.loadLibrary("dexkit")
+    fun install(lp: XC_LoadPackage.LoadPackageParam, blend: Float = 1f) {
+        try { System.loadLibrary("dexkit") } catch (t: Throwable) { log("libdexkit load failed: $t"); return }
         DexKitBridge.create(lp.appInfo.sourceDir).use { bridge ->
 
             val stiff = bridge.findMethod { matcher { usingStrings(STR_STIFFNESS) } }
@@ -31,7 +31,7 @@ object SpringForceHooks {
                     if (method.parameterTypes.size == 1 && method.parameterTypes[0] == Float::class.javaPrimitiveType) {
                         XposedBridge.hookMethod(method, object : XC_MethodHook() {
                             override fun beforeHookedMethod(p: MethodHookParam) {
-                                p.args[0] = Config.remapStiffness(p.args[0] as Float)
+                                p.args[0] = remapSafe(p.args[0] as Float, blend, true)
                             }
                         })
                         log("hooked ${m.className}.${m.methodName} (stiffness)")
@@ -42,7 +42,7 @@ object SpringForceHooks {
                     if (method.parameterTypes.size == 1 && method.parameterTypes[0] == Float::class.javaPrimitiveType) {
                         XposedBridge.hookMethod(method, object : XC_MethodHook() {
                             override fun beforeHookedMethod(p: MethodHookParam) {
-                                p.args[0] = Config.remapDamping(p.args[0] as Float)
+                                p.args[0] = remapSafe(p.args[0] as Float, blend, false)
                             }
                         })
                         log("hooked ${m.className}.${m.methodName} (damping)")
@@ -50,9 +50,16 @@ object SpringForceHooks {
                 }
             }
 
-            probe(bridge)
+            if (lp.packageName == Config.LAUNCHER) probe(bridge)
         }
     }
+
+    /** Фолбэк: подозрительные значения (NaN, <=0, «жёсткие» >5000 / пружины-пулемёты) возвращаем как есть. */
+    private fun remapSafe(v: Float, blend: Float, stiffness: Boolean): Float = try {
+        if (!Motion.enabled || v.isNaN() || v <= 0f && stiffness) v
+        else if (stiffness) { if (v > 5000f) v else Config.remapStiffness(v, blend) }
+        else if (v > 1.5f) v else Config.remapDamping(v, blend)
+    } catch (_: Throwable) { v }
 
     /**
      * Диагностика: печатает в лог реальные (обфусцированные) имена по строкам.

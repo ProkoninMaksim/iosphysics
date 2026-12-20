@@ -12,7 +12,7 @@ import de.robv.android.xposed.callbacks.XC_LoadPackage
  * это платформенные методы, их имена не обфусцируются.
  */
 object BlurHooks {
-    fun install(lp: XC_LoadPackage.LoadPackageParam) {
+    fun install(lp: XC_LoadPackage.LoadPackageParam, skipTransaction: Boolean = false) {
         if (!Config.ENABLE_BLUR_REMAP) return
 
         val hook = object : XC_MethodHook() {
@@ -23,7 +23,7 @@ object BlurHooks {
             }
         }
 
-        try {
+        if (!skipTransaction) try {
             XposedHelpers.findAndHookMethod(
                 "android.view.SurfaceControl\$Transaction", lp.classLoader,
                 "setBackgroundBlurRadius", SurfaceControl::class.java, Int::class.javaPrimitiveType, hook

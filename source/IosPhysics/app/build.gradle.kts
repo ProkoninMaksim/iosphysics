@@ -11,8 +11,8 @@ android {
         applicationId = "dev.iosphysics"
         minSdk = 33              // RuntimeShader/AGSL требует API 33+
         targetSdk = 34
-        versionCode = 1
-        versionName = "0.1"
+        versionCode = 2
+        versionName = "0.2"
         ndk { abiFilters += "arm64-v8a" }   // POCO F7: только arm64, меньше APK
     }
 
