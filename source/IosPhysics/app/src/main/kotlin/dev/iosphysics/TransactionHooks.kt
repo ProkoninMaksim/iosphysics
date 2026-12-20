@@ -24,6 +24,13 @@ object TransactionHooks {
     private class Leash(val sc: WeakReference<Any>) {
         @Volatile var scale = 1f
         @Volatile var ms = 0L
+        // эффект падения: исходная/изменённая матрица, исходная позиция
+        @Volatile var orig: FloatArray? = null
+        @Volatile var eff: FloatArray? = null
+        @Volatile var dropMs = 0L
+        @Volatile var px = 0f
+        @Volatile var py = 0f
+        @Volatile var hasPos = false
     }
 
     private val leashes: MutableMap<Any, Leash> = Collections.synchronizedMap(WeakHashMap())
@@ -35,12 +42,15 @@ object TransactionHooks {
     private val density: Float get() = Resources.getSystem().displayMetrics.density
 
     private var nMatrix = 0
+    private var nDrop = 0
+    private var lastDropLog = 0L
     private var lastStat = 0L
 
     fun install(lp: XC_LoadPackage.LoadPackageParam) {
         val cls = XposedHelpers.findClass("android.view.SurfaceControl\$Transaction", lp.classLoader)
         txnClass = cls
         Motion.applyHyper(Config.HYPER_DEFAULT && !propIs("sys.iosphysics.hyper", "0"))
+        DropEffect.off = propIs("sys.iosphysics.drop", "0")
 
         // --- scale лиша = источник единого прогресса ---
         XposedBridge.hookAllMethods(cls, "setMatrix", object : XC_MethodHook() {
@@ -59,11 +69,14 @@ object TransactionHooks {
                     l.scale = s; l.ms = SystemClock.uptimeMillis()
                     topLeash = l.sc
                     stat()
+                    dropMatrix(l, a, s, dsdx, dtdx)
                 } catch (t: Throwable) { Motion.fail("matrix.before", t) }
             }
 
             override fun afterHookedMethod(p: MethodHookParam) {
-                if (!Motion.enabled || !Config.OVERRIDE_CORNER || reentry.get() == true) return
+                if (!Motion.enabled) return
+                try { dropPositionAfterMatrix(p) } catch (t: Throwable) { Motion.fail("drop.after", t) }
+                if (!Config.OVERRIDE_CORNER || reentry.get() == true) return
                 try {
                     val sc = p.args.getOrNull(0) ?: return
                     val l = leashes[sc] ?: return
@@ -71,6 +84,26 @@ object TransactionHooks {
                     setCorner(p.thisObject, sc, cornerLocalPx(l.scale))
                     Motion.startTail({ pr -> tail(pr) }, { restore() })
                 } catch (t: Throwable) { Motion.fail("matrix.after", t) }
+            }
+        })
+
+        // --- setPosition: запоминаем родную позицию и, если идёт эффект падения, подменяем скомпенсированной ---
+        if (Config.ENABLE_DROP) XposedBridge.hookAllMethods(cls, "setPosition", object : XC_MethodHook() {
+            override fun beforeHookedMethod(p: MethodHookParam) {
+                if (!Motion.enabled || reentry.get() == true) return
+                try {
+                    val a = p.args
+                    if (a.size != 3 || a[0] == null) return
+                    val x = a[1] as? Float ?: return
+                    val y = a[2] as? Float ?: return
+                    val l = leashes[a[0]!!] ?: return
+                    l.px = x; l.py = y; l.hasPos = true
+                    val o = l.orig; val e = l.eff
+                    if (o != null && e != null && SystemClock.uptimeMillis() - l.dropMs <= DROP_FRESH_MS) {
+                        val c = DropEffect.compensate(o, e, x, y)
+                        a[1] = c[0]; a[2] = c[1]
+                    }
+                } catch (t: Throwable) { Motion.fail("drop.pos", t) }
             }
         })
 
@@ -103,6 +136,38 @@ object TransactionHooks {
             }
         })
         log("TransactionHooks installed in ${lp.packageName} hyper=${Motion.hyper}")
+    }
+
+    // ---------- эффект падения ----------
+
+    private const val DROP_FRESH_MS = 40L
+
+    /** Вызывается из beforeHook setMatrix: подменяет args[1..4], запоминает оригинал для компенсации позиции. */
+    private fun dropMatrix(l: Leash, a: Array<Any?>, s: Float, dsdx: Float, dtdx: Float) {
+        val dtdy = a[3] as? Float; val dsdy = a[4] as? Float
+        val e = if (dtdy != null && dsdy != null) DropEffect.effective(s, dsdx, dtdx, dtdy, dsdy) else null
+        if (e == null) { l.orig = null; l.eff = null; return }
+        l.orig = floatArrayOf(dsdx, dtdx, dtdy!!, dsdy!!)
+        l.eff = e
+        l.dropMs = SystemClock.uptimeMillis()
+        a[1] = e[0]; a[2] = e[1]; a[3] = e[2]; a[4] = e[3]
+        nDrop++
+        if (Config.LOG_DROP && l.dropMs - lastDropLog > 2000) {
+            lastDropLog = l.dropMs
+            log("drop n=$nDrop s=${"%.2f".format(s)} rate=${"%.2f".format(Motion.rate)} fy=${"%.2f".format(e[3] / dsdy)} tiltX=${"%.3f".format(e[2])} anchor=${DropEffect.anchorX.toInt()},${DropEffect.anchorY.toInt()}")
+        }
+    }
+
+    /** Если позицию задали ДО матрицы в этой транзакции — доставляем скомпенсированную позицию в тот же txn. */
+    private fun dropPositionAfterMatrix(p: XC_MethodHook.MethodHookParam) {
+        if (reentry.get() == true) return
+        val sc = p.args.getOrNull(0) ?: return
+        val l = leashes[sc] ?: return
+        val o = l.orig; val e = l.eff
+        if (o == null || e == null || !l.hasPos || SystemClock.uptimeMillis() - l.dropMs > DROP_FRESH_MS) return
+        val c = DropEffect.compensate(o, e, l.px, l.py)
+        reentry.set(true)
+        try { XposedHelpers.callMethod(p.thisObject, "setPosition", sc, c[0], c[1]) } finally { reentry.set(false) }
     }
 
     // ---------- формулы эффектов (всё от Motion.progress) ----------

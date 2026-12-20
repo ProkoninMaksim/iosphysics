@@ -34,6 +34,11 @@ object Ios {
     // Единый прогресс 0..1 (scale / blur / скругления). Чуть быстрее оконной пружины, чтобы эффекты «догоняли» окно.
     val PROGRESS_IOS = SpringSpec(0.22f, 0.86f)     // почти без перелёта
     val PROGRESS_HYPER = SpringSpec(0.28f, 0.60f)   // заметный перелёт ~9 % + 1 затухающее колебание
+    // Эталон HyperSpring, Genie.IOS26_*: открытие response 0.25 / damping 1.0; закрытие 0.24 / 1.0, «посадка» на иконку 0.72
+    val PROGRESS_IOS26_OPEN = SpringSpec(0.25f, 1.0f)
+    val PROGRESS_IOS26_CLOSE = SpringSpec(0.24f, 1.0f)
+    val PROGRESS_IOS26_LAND = SpringSpec(0.24f, 0.72f)
+
     fun progressSpec(hyper: Boolean) = if (hyper) PROGRESS_HYPER else PROGRESS_IOS
 
     /** CSS-подобные cubic-bezier (x1, y1, x2, y2) для мест, где пружину поставить нельзя. */
