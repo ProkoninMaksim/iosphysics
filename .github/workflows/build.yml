@@ -27,13 +27,21 @@ jobs:
             gradle assembleRelease --no-daemon || gradle assembleDebug --no-daemon
           fi
 
-      - name: Stage APK into module payload
+      - name: Stage, sign and hash APK
         run: |
           mkdir -p module/payload
           APK_PATH=$(find source/IosPhysics -name "*.apk" -type f | head -n 1)
           echo "Found APK: $APK_PATH"
           test -n "$APK_PATH"
           cp "$APK_PATH" module/payload/IosPhysics.apk
+          BUILD_TOOLS=$(ls -d ${ANDROID_HOME:-/usr/local/lib/android/sdk}/build-tools/* | sort -V | tail -n 1)
+          keytool -genkeypair -v -keystore /tmp/debug.keystore -storepass android \
+            -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 \
+            -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+          "$BUILD_TOOLS/apksigner" sign --ks /tmp/debug.keystore \
+            --ks-key-alias androiddebugkey --ks-pass pass:android --key-pass pass:android \
+            module/payload/IosPhysics.apk
+          "$BUILD_TOOLS/apksigner" verify module/payload/IosPhysics.apk
           sha256sum module/payload/IosPhysics.apk | awk '{print $1}' > module/payload/IosPhysics.apk.sha256
 
       - name: Pack module
