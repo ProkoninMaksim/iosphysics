@@ -8,12 +8,41 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Build IosPhysics APK
+        run: |
+          cd source/IosPhysics
+          if [ -x ./gradlew ]; then
+            chmod +x ./gradlew
+            ./gradlew assembleRelease --no-daemon || ./gradlew assembleDebug --no-daemon
+          else
+            gradle assembleRelease --no-daemon || gradle assembleDebug --no-daemon
+          fi
+
+      - name: Stage APK into module payload
+        run: |
+          mkdir -p module/payload
+          APK_PATH=$(find source/IosPhysics -name "*.apk" -type f | head -n 1)
+          echo "Found APK: $APK_PATH"
+          test -n "$APK_PATH"
+          cp "$APK_PATH" module/payload/IosPhysics.apk
+
       - name: Pack module
         run: |
           chmod +x pack.sh
           ./pack.sh || true
           mkdir -p out
           (cd module && zip -r ../out/IosPhysics-KSU-v0.1.zip . -x "*.git*")
+
       - uses: actions/upload-artifact@v4
         with:
           name: IosPhysics-KSU
